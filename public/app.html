@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GEMBA — Canlı Panel</title>
+<meta name="description" content="GEMBA Event Registration API üçün test paneli: tədbir yarat, qeydiyyatdan keç, kapasitet limitini canlı izlə." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<style>
+  :root{
+    --accent:#38f045;
+    --accent-2:#1fd6c6;
+    --accent-dim:#1d6e26;
+    --bg-0:#05070a;
+    --bg-1:#0a0f0b;
+    --glass:rgba(255,255,255,.055);
+    --glass-strong:rgba(255,255,255,.09);
+    --glass-border:rgba(56,240,69,.24);
+    --glass-border-soft:rgba(255,255,255,.08);
+    --text:#eafaf0;
+    --text-dim:#92a89c;
+    --text-faint:#80968c;
+    --danger:#ff5c6a;
+    --warn:#ffc24b;
+    --radius:22px;
+    --radius-sm:14px;
+    --font-display:'Unbounded', sans-serif;
+    --font-body:'Manrope', sans-serif;
+    /* layout: full-bleed atmosphere behind a centered glass card board */
+  }
+  *{box-sizing:border-box;}
+  ::selection{background:var(--accent);color:#031705;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg-0);
+    color:var(--text);
+    font-family:var(--font-body);
+    overflow-x:hidden;
+    min-height:100vh;
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+  /* ---------- atmosphere ---------- */
+  .atmosphere{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;mix-blend-mode:screen;}
+  .blob.b1{width:48vw;height:48vw;left:-14vw;top:-18vw;background:radial-gradient(circle at 30% 30%, var(--accent), transparent 70%);}
+  .blob.b2{width:38vw;height:38vw;right:-10vw;top:6vw;background:radial-gradient(circle at 60% 40%, var(--accent-2), transparent 70%);opacity:.32;}
+  .blob.b3{width:40vw;height:40vw;left:20vw;bottom:-22vw;background:radial-gradient(circle at 50% 50%, var(--accent-dim), transparent 70%);opacity:.4;}
+  .grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+  /* ---------- shell ---------- */
+  .shell{position:relative;z-index:2;max-width:1120px;margin:0 auto;padding:40px 24px 100px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:56px;}
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:800;letter-spacing:.02em;font-size:15px;}
+  .brand-sub{font-family:var(--font-body);font-weight:500;color:var(--text-dim);font-size:13px;letter-spacing:0;}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px 2px var(--accent);}
+  .api-pill{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim);background:var(--glass);border:1px solid var(--glass-border-soft);padding:8px 14px;border-radius:999px;backdrop-filter:blur(16px);}
+  .api-pill input{background:transparent;border:none;color:var(--text);font-family:var(--font-body);font-size:12px;width:170px;outline:none;}
+  .api-pill .status{width:7px;height:7px;border-radius:50%;background:var(--text-faint);flex:none;}
+  .api-pill .status.ok{background:var(--accent);box-shadow:0 0 8px var(--accent);}
+  .api-pill .status.bad{background:var(--danger);box-shadow:0 0 8px var(--danger);}
+
+  /* ---------- hero ---------- */
+  .hero{margin-bottom:52px;}
+  h1{font-family:var(--font-display);font-weight:800;font-size:clamp(34px,6vw,58px);line-height:1.04;margin:0 0 16px;text-wrap:balance;}
+  h1 em{font-style:normal;color:var(--accent);}
+  .lede{color:var(--text-dim);font-size:16px;max-width:52ch;margin:0 0 28px;line-height:1.55;}
+  .hero-actions{display:flex;gap:12px;flex-wrap:wrap;}
+
+  .btn{font-family:var(--font-body);font-weight:700;font-size:14px;border-radius:999px;padding:13px 24px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .15s ease;}
+  .btn:active{transform:scale(.97);}
+  .btn-primary{background:var(--accent);color:#04170a;box-shadow:0 0 0 1px rgba(56,240,69,.4), 0 12px 30px -10px rgba(56,240,69,.55);}
+  .btn-ghost{background:var(--glass);color:var(--text);border-color:var(--glass-border-soft);backdrop-filter:blur(16px);}
+  .btn-ghost.active{border-color:var(--glass-border);color:var(--accent);}
+  .btn-sm{padding:9px 16px;font-size:13px;border-radius:999px;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+
+  /* ---------- glass panel base ---------- */
+  .glass{
+    background:linear-gradient(160deg, var(--glass-strong), var(--glass));
+    border:1px solid var(--glass-border);
+    border-radius:var(--radius);
+    backdrop-filter:blur(22px) saturate(160%);
+    -webkit-backdrop-filter:blur(22px) saturate(160%);
+    box-shadow:0 20px 50px -24px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+    position:relative;
+  }
+  .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+    background:linear-gradient(135deg, rgba(56,240,69,.35), transparent 40%, transparent 70%, rgba(31,214,198,.25));
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask-composite:exclude; pointer-events:none;}
+
+  /* ---------- board header ---------- */
+  .board-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap;}
+  .board-head h2{font-family:var(--font-display);font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);font-weight:600;margin:0;}
+  .filters{display:flex;gap:8px;}
+  .search-box{flex:1;min-width:200px;max-width:340px;}
+  .search-box input{width:100%;font-family:var(--font-body);background:var(--glass);border:1px solid var(--glass-border-soft);color:var(--text);border-radius:999px;padding:10px 16px;font-size:13px;outline:none;backdrop-filter:blur(16px);}
+  .search-box input:focus{border-color:var(--glass-border);}
+  .search-box input::placeholder{color:var(--text-faint);}
+
+  .pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:28px;font-size:13px;color:var(--text-dim);flex-wrap:wrap;}
+  .pagination button{background:var(--glass);border:1px solid var(--glass-border-soft);color:var(--text);border-radius:999px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(16px);}
+  .pagination button:disabled{opacity:.35;cursor:not-allowed;}
+
+  .board{display:grid;grid-template-columns:repeat(auto-fill, minmax(300px,1fr));gap:18px;}
+  .empty{grid-column:1/-1;padding:48px 24px;text-align:center;color:var(--text-dim);font-size:14px;}
+
+  /* ---------- event card ---------- */
+  .card{padding:22px;will-change:transform;transform-style:preserve-3d;}
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;}
+  .card-title{font-family:var(--font-display);font-weight:600;font-size:17px;line-height:1.3;margin:0;}
+  .card-loc{font-size:12px;color:var(--text-dim);display:flex;gap:6px;align-items:center;margin-top:4px;}
+  .badge{flex:none;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:.03em;}
+  .badge.open{background:rgba(56,240,69,.14);color:var(--accent);}
+  .badge.full{background:rgba(255,92,106,.14);color:var(--danger);}
+  .badge.soon{background:rgba(255,194,75,.14);color:var(--warn);}
+
+  .card-meta{font-size:13px;color:var(--text-dim);margin:10px 0 16px;}
+  .card-desc{font-size:13px;color:var(--text-dim);line-height:1.5;margin:0 0 16px;}
+
+  .capbar-row{display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);margin-bottom:7px;}
+  .capbar-row b{color:var(--text);font-variant-numeric:tabular-nums;}
+  .capbar{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin-bottom:18px;position:relative;}
+  .capbar-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg, var(--accent-dim), var(--accent));position:relative;overflow:hidden;transition:width 1s cubic-bezier(.22,.9,.3,1);}
+  .capbar-fill.full{background:linear-gradient(90deg,#7a1e28,var(--danger));}
+  .capbar-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg, transparent 20%, rgba(255,255,255,.45) 40%, transparent 60%);background-size:200% 100%;animation:shimmer 2.6s linear infinite;}
+  @keyframes shimmer{0%{background-position:160% 0}100%{background-position:-60% 0}}
+
+  .card-actions{display:flex;gap:8px;align-items:stretch;}
+  .card-actions .btn{flex:1;justify-content:center;min-width:0;text-align:center;}
+  .card-actions .btn .btn-label{display:block;}
+
+  .reg-form{margin-top:14px;display:none;flex-direction:column;gap:8px;}
+  .reg-form.open{display:flex;}
+  .reg-form input{font-family:var(--font-body);background:rgba(0,0,0,.25);border:1px solid var(--glass-border-soft);color:var(--text);border-radius:10px;padding:10px 12px;font-size:13px;outline:none;}
+  .reg-form input:focus{border-color:var(--glass-border);}
+  .reg-form .row{display:flex;gap:8px;}
+
+  .reg-item{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;background:rgba(0,0,0,.2);border:1px solid var(--glass-border-soft);border-radius:10px;padding:8px 10px;}
+  .reg-item span{color:var(--text-dim);}
+  .event-details-desc{color:var(--text-dim);font-size:13px;line-height:1.55;margin:0 0 16px;}
+  .event-details-section-title{font-family:var(--font-display);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);font-weight:600;margin:20px 0 10px;}
+  .reg-item button{background:none;border:none;color:var(--danger);cursor:pointer;font-size:13px;padding:2px 6px;}
+
+  .msg{font-size:12.5px;border-radius:10px;padding:9px 12px;margin-top:10px;display:none;}
+  .msg.show{display:block;}
+  .msg.err{background:rgba(255,92,106,.12);color:#ffb3ba;border:1px solid rgba(255,92,106,.3);}
+  .msg.ok{background:rgba(56,240,69,.12);color:#b6ffc0;border:1px solid rgba(56,240,69,.3);}
+
+  .full-note{font-size:12px;color:#ffb3ba;background:rgba(255,92,106,.1);border:1px solid rgba(255,92,106,.25);padding:8px 10px;border-radius:10px;margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+
+  /* ---------- toast notifications ---------- */
+  .toast-stack{position:fixed;top:18px;right:18px;z-index:200;display:flex;flex-direction:column;gap:10px;max-width:min(360px, calc(100vw - 36px));pointer-events:none;}
+  .toast{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;padding:13px 16px;border-radius:14px;font-size:13.5px;font-weight:600;line-height:1.4;backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateX(24px);transition:opacity .25s ease, transform .25s ease;}
+  .toast.show{opacity:1;transform:translateX(0);}
+  .toast.hide{opacity:0;transform:translateX(24px);}
+  .toast.ok{background:rgba(56,240,69,.14);color:#c8ffce;border:1px solid rgba(56,240,69,.35);}
+  .toast.err{background:rgba(255,92,106,.14);color:#ffd4d8;border:1px solid rgba(255,92,106,.35);}
+  .toast .toast-icon{flex-shrink:0;font-size:16px;line-height:1;}
+  @media (max-width:520px){.toast-stack{left:18px;right:18px;max-width:none;}}
+
+  /* ---------- error modal ---------- */
+  .error-modal{text-align:center;}
+  .error-modal-icon{font-size:34px;line-height:1;margin-bottom:8px;filter:drop-shadow(0 0 14px rgba(255,92,106,.45));pointer-events:none;}
+  .error-modal h3{color:#ffd4d8;}
+  .error-modal-details{list-style:none;margin:14px 0 0;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px;}
+  .error-modal-details:empty{display:none;}
+  .error-modal-details li{font-size:12.5px;color:#ffb3ba;background:rgba(255,92,106,.1);border:1px solid rgba(255,92,106,.22);padding:7px 10px;border-radius:9px;}
+  .error-modal .modal-actions{justify-content:center;}
+
+  /* ---------- modal (create event) ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(3,6,4,.65);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  /* The confirm popup can be triggered from inside another open overlay
+     (Event Details, My Registrations) — it must always paint on top of
+     any other overlay, regardless of DOM order. */
+  #confirmOverlay{z-index:60;}
+  .overlay.open{display:flex;}
+  .modal{position:relative;width:100%;max-width:440px;padding:28px;}
+  .modal h3{font-family:var(--font-display);font-size:19px;margin:0 0 4px;}
+  .modal p.sub{color:var(--text-dim);font-size:13px;margin:0 0 20px;}
+  .field{margin-bottom:14px;display:flex;flex-direction:column;gap:6px;}
+  .field label{font-size:12px;color:var(--text-dim);font-weight:600;}
+  .field input,.field textarea{font-family:var(--font-body);background:rgba(0,0,0,.3);border:1px solid var(--glass-border-soft);color:var(--text);border-radius:10px;padding:11px 13px;font-size:14px;outline:none;resize:none;}
+  .field input:focus,.field textarea:focus{border-color:var(--glass-border);}
+  .field-row{display:flex;gap:10px;}
+  .field-row .field{flex:1;}
+  .modal-actions{display:flex;gap:10px;margin-top:18px;}
+  .modal-actions .btn{flex:1;justify-content:center;}
+  .close-x{position:absolute;top:18px;right:18px;z-index:2;background:none;border:none;color:var(--text-dim);font-size:18px;cursor:pointer;line-height:1;}
+
+  footer{text-align:center;color:var(--text-faint);font-size:12px;margin-top:70px;}
+  footer a{color:var(--text-dim);}
+
+  @media (max-width:520px){.topbar{flex-direction:column;align-items:stretch;}.api-pill input{width:100%;}}
+
+  /* ---------- login screen ---------- */
+  .login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .login-card{width:100%;max-width:420px;padding:36px 32px;}
+  .login-brand{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:6px;font-family:var(--font-display);font-weight:800;font-size:18px;}
+  .login-brand .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent);}
+  .login-sub{text-align:center;color:var(--text-dim);font-size:13px;margin:0 0 26px;}
+  .login-tabs{display:flex;gap:6px;background:rgba(0,0,0,.25);border-radius:999px;padding:4px;margin-bottom:22px;}
+  .login-tab{flex:1;text-align:center;padding:9px 0;border-radius:999px;font-size:13px;font-weight:700;cursor:pointer;color:var(--text-dim);transition:color .15s ease;user-select:none;}
+  .login-tab.active{background:var(--glass-strong);color:var(--accent);box-shadow:0 0 0 1px var(--glass-border);}
+  .login-pane{display:none;flex-direction:column;}
+  .login-pane.active{display:flex;}
+  .login-hint{font-size:12px;color:var(--text-faint);line-height:1.5;margin:-4px 0 16px;}
+  .login-guest{text-align:center;margin-top:18px;}
+  .login-guest button{background:none;border:none;color:var(--text-faint);font-size:12px;text-decoration:underline;cursor:pointer;font-family:var(--font-body);}
+  .session-pill{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim);background:var(--glass);border:1px solid var(--glass-border-soft);padding:8px 14px;border-radius:999px;backdrop-filter:blur(16px);}
+  .session-pill .role-badge{font-weight:700;color:var(--accent);}
+  .session-pill button{background:none;border:none;color:var(--text-faint);font-size:12px;cursor:pointer;font-family:var(--font-body);text-decoration:underline;padding:0;}
+</style>
+</head>
+<body>
+
+<div class="atmosphere">
+  <div class="blob b1" id="blob1"></div>
+  <div class="blob b2" id="blob2"></div>
+  <div class="blob b3" id="blob3"></div>
+</div>
+<div class="grain"></div>
+
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<!-- ============ Login screen ============
+     Shown first; gates the dashboard below. Two roles: Admin (verified
+     server-side against ADMIN_API_KEY via GET /api/v1/admin/session before
+     being accepted — so a wrong key fails here with a clear message, not
+     later on the first cancel attempt) and İstifadəçi (identified by the
+     email they registered with — not verified, since any email is a valid
+     "identity" to browse/manage registrations under; ownership is enforced
+     server-side at the point of each action, same as before). A guest link
+     allows read-only browsing with no identity at all. -->
+<div class="login-screen" id="loginScreen">
+  <div class="glass login-card">
+    <div class="login-brand"><span class="dot"></span>GEMBA</div>
+    <p class="login-sub">Davam etmək üçün giriş edin</p>
+
+    <div class="login-tabs">
+      <div class="login-tab active" data-tab="user">İstifadəçi</div>
+      <div class="login-tab" data-tab="admin">Admin</div>
+    </div>
+
+    <form class="login-pane active" id="userLoginForm" data-pane="user">
+      <div class="field">
+        <label>E-poçt ünvanınız</label>
+        <input name="email" type="email" required placeholder="siz@numune.com" autocomplete="email" />
+      </div>
+      <p class="login-hint">Qeydiyyat zamanı istifadə etdiyiniz e-poçtu daxil edin. Bununla öz qeydiyyatlarınızı görə və ləğv edə bilərsiniz — şifrə tələb olunmur.</p>
+      <div class="msg err" id="userLoginMsg"></div>
+      <button type="submit" class="btn btn-primary" style="justify-content:center;">Davam et</button>
+    </form>
+
+    <form class="login-pane" id="adminLoginForm" data-pane="admin">
+      <div class="field">
+        <label>Admin açarı</label>
+        <input name="adminKey" type="password" required placeholder="ADMIN_API_KEY" autocomplete="off" />
+      </div>
+      <p class="login-hint">Server-dəki <code>ADMIN_API_KEY</code> mühit dəyişəni ilə eyni olmalıdır. Admin bütün e-poçtları görə və istənilən qeydiyyatı ləğv edə bilər.</p>
+      <div class="msg err" id="adminLoginMsg"></div>
+      <button type="submit" class="btn btn-primary" style="justify-content:center;">Giriş et</button>
+    </form>
+
+    <div class="login-guest">
+      <button type="button" id="guestContinueBtn">Giriş etmədən davam et (yalnız baxış) →</button>
+    </div>
+  </div>
+</div>
+
+<div class="shell" id="dashboardShell" style="display:none;">
+
+  <div class="topbar" id="topbar">
+    <div class="brand"><span class="dot"></span>GEMBA <span class="brand-sub">/ test paneli</span></div>
+    <div class="api-pill">
+      <span class="status" id="apiStatus"></span>
+      <input id="apiBase" spellcheck="false" />
+    </div>
+    <div class="session-pill" id="sessionPill">
+      <span id="sessionLabel"></span>
+      <button type="button" id="myRegsBtn" style="display:none;">Qeydiyyatlarım</button>
+      <button type="button" id="manageUsersBtn" style="display:none;">İstifadəçilər</button>
+      <button type="button" id="logoutBtn">Çıxış</button>
+    </div>
+  </div>
+
+  <div class="hero" id="hero">
+    <h1>Yer sayı sabit.<br><em>Sürət</em> həlledici.</h1>
+    <p class="lede">Tədbir yarat, paralel qeydiyyat göndər, kapasitet limitinin necə tutduğunu izlə.</p>
+    <div class="hero-actions">
+      <button class="btn btn-primary" id="openCreate">+ Tədbir yarat</button>
+      <button class="btn btn-ghost" id="refreshBtn">↻ Yenilə</button>
+    </div>
+  </div>
+
+  <div class="board-head">
+    <h2>Tədbirlər</h2>
+    <div class="search-box">
+      <input type="search" id="searchInput" placeholder="Tədbir axtar (ad, məkan, təsvir)…" />
+    </div>
+  </div>
+  <div class="board" id="board">
+    <div class="empty">Yüklənir…</div>
+  </div>
+  <div class="pagination" id="pagination"></div>
+
+  <footer>GEMBA Event Registration API · <span id="countLabel"></span></footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="glass modal">
+    <button class="close-x" id="closeModal">✕</button>
+    <h3>Yeni tədbir</h3>
+    <p class="sub">Bir neçə sahə. Dərhal siyahıda görünür.</p>
+    <form id="createForm">
+      <div class="field">
+        <label>Başlıq</label>
+        <input name="title" required maxlength="200" placeholder="Tech Meetup Baku" />
+      </div>
+      <div class="field">
+        <label>Təsvir</label>
+        <textarea name="description" rows="2" maxlength="2000" placeholder="İxtiyari"></textarea>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Məkan</label>
+          <input name="location" maxlength="200" placeholder="Baku" />
+        </div>
+        <div class="field">
+          <label>Kapasitet</label>
+          <input name="capacity" type="number" min="1" required value="10" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Başlama vaxtı</label>
+        <input name="startsAt" type="datetime-local" required />
+      </div>
+      <div class="msg err" id="createMsg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelCreate">İmtina</button>
+        <button type="submit" class="btn btn-primary">Yarat</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Generic error modal — used for blocking errors the user can't just
+     dismiss and keep going past: API unreachable, multi-field form
+     validation failures, and anything unexpected. Routine/expected
+     per-action feedback (registration success or "event full") stays as
+     toasts/inline messages — a modal for every small thing would be
+     more interruption than help. -->
+<div class="overlay" id="errorOverlay">
+  <div class="glass modal error-modal" role="alertdialog" aria-modal="true" aria-labelledby="errorModalTitle">
+    <button class="close-x" id="closeErrorModal">✕</button>
+    <div class="error-modal-icon">⚠</div>
+    <h3 id="errorModalTitle">Xəta</h3>
+    <p class="sub" id="errorModalMessage"></p>
+    <ul class="error-modal-details" id="errorModalDetails"></ul>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-primary" id="errorModalOk">Anladım</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic yes/no confirmation — used before any destructive action
+     (currently just cancelling a registration) so a stray click can't
+     silently delete something. -->
+<div class="overlay" id="confirmOverlay">
+  <div class="glass modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <h3 id="confirmModalTitle">Əminsiniz?</h3>
+    <p class="sub" id="confirmModalMessage"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" id="confirmModalCancel">İmtina</button>
+      <button type="button" class="btn btn-primary" id="confirmModalOk">Bəli, ləğv et</button>
+    </div>
+  </div>
+</div>
+
+<!-- Event details — opened from a card's "Qeydiyyatlar (N)" button: full
+     description + live capacity + the registrant list (names always;
+     emails/cancel only for admin or the row's own owner — see
+     loadRegistrations). -->
+<div class="overlay" id="eventDetailsOverlay">
+  <div class="glass modal" style="max-width:520px;">
+    <button class="close-x" id="closeEventDetails">✕</button>
+    <h3 id="eventDetailsTitle"></h3>
+    <p class="sub" id="eventDetailsMeta"></p>
+    <p class="event-details-desc" id="eventDetailsDesc"></p>
+    <div class="capbar-row" id="eventDetailsCapRow"></div>
+    <div class="capbar"><div class="capbar-fill" id="eventDetailsCapFill" style="width:0%"></div></div>
+    <div class="event-details-section-title">İştirakçılar</div>
+    <div id="eventDetailsRegList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- "Mənim qeydiyyatlarım" — only for a logged-in İstifadəçi session: every
+     registration this email holds, across ALL events, in one place (not
+     just whichever event card happens to be open). -->
+<div class="overlay" id="myRegsOverlay">
+  <div class="glass modal" style="max-width:480px;">
+    <button class="close-x" id="closeMyRegs">✕</button>
+    <h3>Mənim qeydiyyatlarım</h3>
+    <p class="sub" id="myRegsSub"></p>
+    <div id="myRegsList" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<div class="overlay" id="manageUsersOverlay">
+  <div class="glass modal" style="max-width:520px;">
+    <button class="close-x" id="closeManageUsers">✕</button>
+    <h3>İstifadəçilər (qeydiyyat icazə siyahısı)</h3>
+    <p class="sub">Yalnız bu siyahıdakı email-lər (və ya domenlər) hər hansı tədbirə qeydiyyatdan keçə bilər — admin daxil olmaqla.</p>
+    <form id="addUserForm" style="display:flex;gap:8px;margin-bottom:14px;">
+      <input name="email" type="text" placeholder="ad@domen.com  və ya  *@domen.com" required style="flex:1;" />
+      <input name="name" type="text" placeholder="Ad (ixtiyari)" style="flex:1;" />
+      <button type="submit" class="btn btn-primary btn-sm">+ Əlavə et</button>
+    </form>
+    <div class="msg err" id="addUserMsg"></div>
+    <div id="manageUsersList" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // If the CDN is unreachable (offline, blocked), fall back to a no-op so
+  // the panel still works — just without the motion.
+  const gsap = window.gsap || { to:()=>{}, from:()=>{}, set:()=>{} };
+
+  const $ = (s, el=document) => el.querySelector(s);
+  const $$ = (s, el=document) => Array.from(el.querySelectorAll(s));
+
+  const apiBaseInput = $('#apiBase');
+  apiBaseInput.value = localStorage.getItem('gemba_api_base') || (location.origin + '/api/v1');
+  apiBaseInput.addEventListener('change', () => {
+    localStorage.setItem('gemba_api_base', apiBaseInput.value.trim());
+    loadEvents();
+  });
+  function apiBase(){ return apiBaseInput.value.trim().replace(/\/$/, ''); }
+
+  let cachedEvents = [];
+
+  // --- Events board: pagination + search --------------------------------
+  // The board shows one page of EVENTS_PAGE_SIZE events at a time (newest
+  // created first by default) instead of dumping every event on screen —
+  // with many events, an unpaginated board is itself the performance/UX
+  // problem. Search looks across ALL events (not just the current page),
+  // via the backend's `search` query param, and resets back to page 1.
+  //
+  // Shows every event (past and future) — there used to be a "Yalnız
+  // gələcək" (upcoming-only) toggle filtering most of the catalog out by
+  // default, but with pagination + search already solving the "too many
+  // events on screen" problem, a separate upcoming-only mode was just an
+  // extra click standing between the user and "the page with all events".
+  const EVENTS_PAGE_SIZE = 12;
+  let currentPage = 1;
+  let currentSearch = '';
+  let lastPagination = { page: 1, pageSize: EVENTS_PAGE_SIZE, total: 0, totalPages: 1 };
+
+  function eventsQueryParams(){
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      pageSize: String(EVENTS_PAGE_SIZE),
+      upcomingOnly: 'false',
+    });
+    if (currentSearch) params.set('search', currentSearch);
+    return params;
+  }
+
+  function renderPagination(){
+    const el = $('#pagination');
+    if (!el) return;
+    const { page, totalPages, total } = lastPagination;
+    if (total === 0) { el.innerHTML = ''; return; }
+    el.innerHTML = `
+      <button type="button" id="pagePrev" ${page <= 1 ? 'disabled' : ''}>← Əvvəlki</button>
+      <span>Səhifə ${page} / ${Math.max(totalPages, 1)} · Cəmi ${total} tədbir</span>
+      <button type="button" id="pageNext" ${page >= totalPages ? 'disabled' : ''}>Növbəti →</button>
+    `;
+    $('#pagePrev')?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; loadEvents(); } });
+    $('#pageNext')?.addEventListener('click', () => { if (currentPage < lastPagination.totalPages) { currentPage++; loadEvents(); } });
+  }
+
+  function updateCountLabel(){
+    const label = $('#countLabel');
+    if (!label) return;
+    label.textContent = lastPagination.total
+      ? `${cachedEvents.length} / ${lastPagination.total} tədbir göstərilir`
+      : '0 tədbir göstərilir';
+  }
+
+  let searchDebounceTimer;
+  $('#searchInput')?.addEventListener('input', (e) => {
+    clearTimeout(searchDebounceTimer);
+    const value = e.target.value;
+    searchDebounceTimer = setTimeout(() => {
+      currentSearch = value.trim();
+      currentPage = 1;
+      loadEvents();
+    }, 300);
+  });
+
+  // --- Session (login) ----------------------------------------------------
+  // Single source of truth for "who is using this panel right now": a role
+  // of 'admin' (value = the admin key, already verified server-side against
+  // ADMIN_API_KEY via GET /api/v1/admin/session BEFORE being accepted — see
+  // the admin login form below) or 'user' (value = the email they typed —
+  // NOT verified, since any email is a valid "identity" to browse/manage
+  // under; actual ownership is still enforced server-side on every action,
+  // same as before). Persisted in localStorage so a refresh keeps you
+  // logged in. Guest mode is intentionally NOT persisted (sessionStorage
+  // only, cleared when the tab closes) since it isn't an identity worth
+  // remembering across visits — every visit re-offers the choice.
+  //
+  // This is still the same lightweight, no-password ownership model
+  // described in README "Ownership model for cancellation" — the login
+  // screen is a friendlier front end for it, not a new auth system.
+  function getSession(){
+    try { return JSON.parse(localStorage.getItem('gemba_session') || 'null'); }
+    catch(e){ return null; }
+  }
+  function setSession(session){
+    if (session) localStorage.setItem('gemba_session', JSON.stringify(session));
+    else localStorage.removeItem('gemba_session');
+  }
+  function isGuest(){ return sessionStorage.getItem('gemba_guest') === '1'; }
+
+  function getAdminKey(){ const s = getSession(); return (s && s.role === 'admin') ? s.value : ''; }
+  function getMyEmail(){ const s = getSession(); return (s && s.role === 'user') ? s.value : ''; }
+
+  // Per-registration cancellation tokens (see README "Ownership model for
+  // cancellation", path 1): remembered locally so cancelling something this
+  // same browser just registered needs no extra step, regardless of login
+  // role.
+  function getOwnedToken(registrationId){
+    try { return JSON.parse(localStorage.getItem('gemba_reg_tokens') || '{}')[registrationId]; }
+    catch(e){ return undefined; }
+  }
+  function rememberOwnedToken(registrationId, token){
+    let map = {};
+    try { map = JSON.parse(localStorage.getItem('gemba_reg_tokens') || '{}'); } catch(e){}
+    map[registrationId] = token;
+    localStorage.setItem('gemba_reg_tokens', JSON.stringify(map));
+  }
+
+  function renderSessionPill(){
+    const label = $('#sessionLabel');
+    if (!label) return;
+    const session = getSession();
+    if (session && session.role === 'admin') label.innerHTML = '<span class="role-badge">🔑 Admin</span>';
+    else if (session && session.role === 'user') label.textContent = `👤 ${session.value}`;
+    else label.textContent = '👁 Qonaq (yalnız baxış)';
+    // Only a logged-in İstifadəçi has a personal registration list to open
+    // — Admin already sees everything per-event, and a guest has no
+    // identity to collect registrations under.
+    const myRegsBtn = $('#myRegsBtn');
+    if (myRegsBtn) myRegsBtn.style.display = (session && session.role === 'user') ? '' : 'none';
+    // Managing the registrant allowlist (who's even allowed to register)
+    // is an organizer-only action — same trust level as the admin key
+    // itself (see POST /api/v1/admin/users).
+    const manageUsersBtn = $('#manageUsersBtn');
+    if (manageUsersBtn) manageUsersBtn.style.display = (session && session.role === 'admin') ? '' : 'none';
+  }
+
+  function showLogin(){
+    $('#loginScreen').style.display = 'flex';
+    $('#dashboardShell').style.display = 'none';
+  }
+  function showDashboard(){
+    $('#loginScreen').style.display = 'none';
+    $('#dashboardShell').style.display = '';
+    renderSessionPill();
+    applyGuestRestrictions();
+    loadEvents();
+  }
+
+  // Guests get a strictly read-only panel: browse events only — no creating
+  // events, registering, or cancelling. The per-card restrictions (hiding
+  // the "Qeydiyyat" button/form and the cancel "✕") live in cardHTML and
+  // loadRegistrations, since those render per-card/per-list; this only
+  // covers the one global action that sits outside any card.
+  function applyGuestRestrictions(){
+    const createBtn = $('#openCreate');
+    if (createBtn) createBtn.style.display = isGuest() ? 'none' : '';
+  }
+
+  $$('.login-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      $$('.login-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      $$('.login-pane').forEach(p => p.classList.remove('active'));
+      $(`.login-pane[data-pane="${tab.dataset.tab}"]`)?.classList.add('active');
+    });
+  });
+
+  $('#userLoginForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = String(new FormData(e.currentTarget).get('email') || '').trim();
+    const msg = $('#userLoginMsg');
+    const btn = e.currentTarget.querySelector('button[type=submit]');
+    msg.classList.remove('show');
+    if (!email) { msg.textContent = 'E-poçt daxil edin.'; msg.classList.add('show'); return; }
+    btn.disabled = true;
+    try {
+      // Verify BEFORE accepting the login (same as the Admin tab below): the
+      // email must match at least one existing registration, so typing an
+      // arbitrary/never-registered address fails here with a clear message
+      // instead of silently "logging in" as an identity that owns nothing.
+      await api('/users/session', { headers: { 'X-Participant-Email': email } });
+      setSession({ role: 'user', value: email });
+      showDashboard();
+    } catch (err) {
+      msg.textContent = err.code === 'FORBIDDEN'
+        ? 'Bu email ilə heç bir qeydiyyat tapılmadı. Əvvəlcə bir tədbirə qeydiyyatdan keçin.'
+        : err.message;
+      msg.classList.add('show');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#adminLoginForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const key = String(new FormData(e.currentTarget).get('adminKey') || '').trim();
+    const msg = $('#adminLoginMsg');
+    const btn = e.currentTarget.querySelector('button[type=submit]');
+    msg.classList.remove('show');
+    btn.disabled = true;
+    try {
+      // Verify BEFORE accepting the login, so a wrong key fails here with a
+      // clear message instead of silently "logging in" and only failing
+      // later on the first cancel attempt.
+      await api('/admin/session', { headers: { 'X-Admin-Key': key } });
+      setSession({ role: 'admin', value: key });
+      showDashboard();
+    } catch(err) {
+      msg.textContent = err.code === 'FORBIDDEN' ? 'Admin açarı yanlışdır.' : err.message;
+      msg.classList.add('show');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#guestContinueBtn')?.addEventListener('click', () => {
+    sessionStorage.setItem('gemba_guest', '1');
+    showDashboard();
+  });
+
+  $('#logoutBtn')?.addEventListener('click', () => {
+    setSession(null);
+    sessionStorage.removeItem('gemba_guest');
+    showLogin();
+  });
+
+  // Entry point.
+  if (getSession() || isGuest()) showDashboard(); else showLogin();
+
+  async function api(path, opts={}){
+    const headers = {'Content-Type':'application/json', ...(opts.headers||{})};
+    const isRegistrationsPath = path.includes('/registrations');
+    const isAdminUsersPath = path.includes('/admin/users');
+    // Prefer the organizer's admin key (if set) on cancel/list requests so
+    // this panel can see/cancel any registration, not just ones it created
+    // itself. On a GET, also send the logged-in email so the server can
+    // unmask just that one row for its owner (see maskEmailsUnlessAuthorized
+    // server-side). The allowlist-management endpoints are admin-only
+    // full stop, so they always need the key too.
+    if ((isRegistrationsPath || isAdminUsersPath) && getAdminKey()) {
+      headers['X-Admin-Key'] = getAdminKey();
+    }
+    if (opts.method === undefined && isRegistrationsPath && getMyEmail()) {
+      headers['X-My-Email'] = getMyEmail();
+    }
+    const res = await fetch(apiBase() + path, {
+      ...opts,
+      headers,
+    });
+    let body = null;
+    try { body = await res.json(); } catch(e) {}
+    if (!res.ok) {
+      const err = new Error(body?.error?.message || ('HTTP ' + res.status));
+      err.code = body?.error?.code;
+      err.details = body?.error?.details;
+      throw err;
+    }
+    return body;
+  }
+
+  function fmtDate(iso){
+    const d = new Date(iso);
+    return d.toLocaleString('az-AZ', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+  }
+
+  function cardHTML(ev){
+    const pct = ev.capacity ? Math.min(100, Math.round((ev.registeredCount/ev.capacity)*100)) : 0;
+    const full = ev.remainingSpots <= 0;
+    const started = new Date(ev.startsAt).getTime() <= Date.now();
+    const badge = full ? '<span class="badge full">Dolu</span>' : started ? '<span class="badge soon">Başlayıb</span>' : '<span class="badge open">Açıq</span>';
+    // Guests get a strictly read-only card: no register button, no
+    // registration form at all (so there's nothing to submit). A logged-in
+    // "İstifadəçi" gets the email field locked to their session's email —
+    // they can only ever register themselves, not an arbitrary address —
+    // while Admin keeps a free-text email since they may register on
+    // someone else's behalf.
+    const guest = isGuest();
+    const session = getSession();
+    const lockedEmail = (session && session.role === 'user') ? session.value : '';
+    return `
+    <div class="glass card" data-id="${ev.id}">
+      <div class="card-top">
+        <div>
+          <p class="card-title">${escapeHtml(ev.title)}</p>
+          <div class="card-loc">📍 ${escapeHtml(ev.location || '—')}</div>
+        </div>
+        <span data-role="badge">${badge}</span>
+      </div>
+      <div class="card-meta">🗓 ${fmtDate(ev.startsAt)}</div>
+      ${ev.description ? `<p class="card-desc">${escapeHtml(ev.description)}</p>` : ''}
+      <div class="capbar-row" data-role="capbar-row"><span>${ev.registeredCount}/${ev.capacity} dolu</span><b>${ev.remainingSpots} yer boş qalıb</b></div>
+      <div class="capbar"><div class="capbar-fill ${full?'full':''}" data-role="capbar-fill" data-pct="${pct}" style="width:0%"></div></div>
+      <div class="full-note" data-role="full-note" ${full ? '' : 'style="display:none"'}>⚠ Bu tədbirin qeydiyyat tutumu dolub — yeni qeydiyyat qəbul olunmur.</div>
+      <div class="card-actions">
+        <button class="btn btn-ghost btn-sm" data-action="toggle-list"><span class="btn-label">Qeydiyyatlar (<span data-role="reg-count">${ev.registeredCount}</span>)</span></button>
+        ${guest ? '' : `<button class="btn btn-primary btn-sm" data-action="toggle-reg" data-role="reg-toggle-btn" ${full || started ? 'disabled' : ''}>Qeydiyyat</button>`}
+      </div>
+      ${guest ? '' : `<form class="reg-form" data-role="reg-form">
+        <div class="row">
+          <input name="participantName" placeholder="Ad Soyad" required />
+        </div>
+        <input name="participantEmail" type="email" placeholder="email@nümunə.com" required ${lockedEmail ? `value="${escapeHtml(lockedEmail)}" readonly title="Giriş etdiyiniz e-poçtla qeydiyyatdan keçirsiniz."` : ''} />
+        <button type="submit" class="btn btn-primary btn-sm" data-role="reg-submit-btn">Göndər</button>
+        <div class="msg err" data-role="reg-msg"></div>
+      </form>`}
+    </div>`;
+  }
+
+  // Generic error modal — for blocking errors (API unreachable, multi-field
+  // form validation) that deserve the user's full attention, as opposed to
+  // the toasts/inline messages used for routine per-action feedback.
+  const errorOverlay = $('#errorOverlay');
+  function showErrorModal(title, message, details=[]){
+    $('#errorModalTitle').textContent = title;
+    $('#errorModalMessage').textContent = message;
+    $('#errorModalDetails').innerHTML = details
+      .map(d => `<li>${escapeHtml(d)}</li>`)
+      .join('');
+    errorOverlay.classList.add('open');
+  }
+  function closeErrorModal(){ errorOverlay.classList.remove('open'); }
+  $('#closeErrorModal').addEventListener('click', closeErrorModal);
+  $('#errorModalOk').addEventListener('click', closeErrorModal);
+  errorOverlay.addEventListener('click', (e) => { if (e.target === errorOverlay) closeErrorModal(); });
+
+  // Generic yes/no confirmation — before any destructive action. Resolves
+  // true/false once the user picks a side (or dismisses by clicking the
+  // backdrop, which counts as "no").
+  const confirmOverlay = $('#confirmOverlay');
+  let confirmResolver = null;
+  function showConfirmModal(message){
+    return new Promise((resolve) => {
+      $('#confirmModalMessage').textContent = message;
+      confirmResolver = resolve;
+      confirmOverlay.classList.add('open');
+    });
+  }
+  function closeConfirmModal(result){
+    confirmOverlay.classList.remove('open');
+    if (confirmResolver) { confirmResolver(result); confirmResolver = null; }
+  }
+  $('#confirmModalCancel').addEventListener('click', () => closeConfirmModal(false));
+  $('#confirmModalOk').addEventListener('click', () => closeConfirmModal(true));
+  confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverlay) closeConfirmModal(false); });
+
+  // Plain, non-timing-safe comparison — mirrors the server's emailsMatch;
+  // only used here to decide what to *show*, never to authorize anything
+  // (the server enforces that independently on every request).
+  function emailsMatchClient(a, b){
+    return !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+  }
+
+  // Global toast notifications — used so a registration's success/failure is
+  // always visible (even once its form has closed/reset), without the user
+  // having to navigate away or reload.
+  const toastStack = $('#toastStack');
+  function showToast(message, type='ok', ms=4500){
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.innerHTML = `<span class="toast-icon">${type === 'ok' ? '✅' : '⚠'}</span><span>${escapeHtml(message)}</span>`;
+    toastStack.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    const remove = () => {
+      el.classList.add('hide');
+      el.classList.remove('show');
+      setTimeout(() => el.remove(), 260);
+    };
+    setTimeout(remove, ms);
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function animateFills(scope){
+    // Plain CSS transition (declared on .capbar-fill) drives the actual
+    // width change, so the bar renders correctly even if GSAP never loads;
+    // the rAF delay just lets the 0%-width initial state paint first.
+    requestAnimationFrame(() => {
+      $$('.capbar-fill', scope).forEach(el => { el.style.width = el.dataset.pct + '%'; });
+    });
+  }
+
+  function renderBoard(events){
+    const board = $('#board');
+    if (!events.length) {
+      board.innerHTML = currentSearch || currentPage > 1
+        ? '<div class="empty">Axtarışa uyğun tədbir tapılmadı.</div>'
+        : '<div class="empty">Hələ tədbir yoxdur. Yuxarıdan birini yarat.</div>';
+      updateCountLabel();
+      return;
+    }
+    board.innerHTML = events.map(cardHTML).join('');
+    updateCountLabel();
+    wireCardEvents(board);
+    animateFills(board);
+    gsap.from($$('.card', board), { opacity:0, y:22, duration:.6, stagger:.07, ease:'power2.out' });
+  }
+
+  // Updates one card's live numbers (capacity bar, badge, full-note,
+  // register-button disabled state) without touching its DOM subtree,
+  // so an open registration form or expanded registration list survives
+  // a background refresh.
+  function patchCard(ev, card){
+    const pct = ev.capacity ? Math.min(100, Math.round((ev.registeredCount/ev.capacity)*100)) : 0;
+    const full = ev.remainingSpots <= 0;
+    const started = new Date(ev.startsAt).getTime() <= Date.now();
+    const badge = full ? '<span class="badge full">Dolu</span>' : started ? '<span class="badge soon">Başlayıb</span>' : '<span class="badge open">Açıq</span>';
+
+    const badgeEl = card.querySelector('[data-role="badge"]');
+    if (badgeEl) badgeEl.innerHTML = badge;
+
+    const rowEl = card.querySelector('[data-role="capbar-row"]');
+    if (rowEl) rowEl.innerHTML = `<span>${ev.registeredCount}/${ev.capacity} dolu</span><b>${ev.remainingSpots} yer boş qalıb</b>`;
+
+    const fillEl = card.querySelector('[data-role="capbar-fill"]');
+    if (fillEl) {
+      fillEl.dataset.pct = pct;
+      fillEl.style.width = pct + '%';
+      fillEl.classList.toggle('full', full);
+    }
+
+    const noteEl = card.querySelector('[data-role="full-note"]');
+    if (noteEl) noteEl.style.display = full ? '' : 'none';
+
+    const regCountEl = card.querySelector('[data-role="reg-count"]');
+    if (regCountEl) regCountEl.textContent = ev.registeredCount;
+
+    const toggleBtn = card.querySelector('[data-role="reg-toggle-btn"]');
+    if (toggleBtn) toggleBtn.disabled = full || started;
+  }
+
+  // Background refresh entry point: patches existing cards in place when
+  // the same set of events is still showing (the common case), and falls
+  // back to a full re-render only when the event list itself changed
+  // (new event created/deleted elsewhere, or the upcoming-only window moved).
+  function patchBoard(events){
+    const board = $('#board');
+    const existingIds = $$('.card', board).map(c => c.dataset.id);
+    const newIds = events.map(ev => String(ev.id));
+    const sameSet = existingIds.length === newIds.length && existingIds.every((id, i) => id === newIds[i]);
+    if (!sameSet) { renderBoard(events); return; }
+    events.forEach(ev => {
+      const card = board.querySelector(`.card[data-id="${ev.id}"]`);
+      if (card) patchCard(ev, card);
+    });
+    updateCountLabel();
+  }
+
+  function wireCardEvents(scope){
+    $$('.card', scope).forEach(card => {
+      const id = card.dataset.id;
+
+      // magnetic tilt
+      card.addEventListener('mousemove', (e) => {
+        const r = card.getBoundingClientRect();
+        const px = (e.clientX - r.left)/r.width - .5;
+        const py = (e.clientY - r.top)/r.height - .5;
+        gsap.to(card, { rotateY: px*6, rotateX: -py*6, duration:.4, ease:'power2.out', transformPerspective:600 });
+      });
+      card.addEventListener('mouseleave', () => gsap.to(card, { rotateY:0, rotateX:0, duration:.5, ease:'power3.out' }));
+
+      // Guest cards render with no toggle button / form at all (see
+      // cardHTML), so these are optional here.
+      card.querySelector('[data-action="toggle-reg"]')?.addEventListener('click', () => {
+        const form = card.querySelector('[data-role="reg-form"]');
+        form?.classList.toggle('open');
+      });
+
+      card.querySelector('[data-action="toggle-list"]').addEventListener('click', () => openEventDetails(id));
+
+      // The whole card is clickable too — opens the same Event Details
+      // modal — except when the click is actually on an interactive
+      // control inside it (a button, the registration form, its inputs),
+      // which should do its own specific thing instead.
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button, input, textarea, a, form')) return;
+        openEventDetails(id);
+      });
+      card.style.cursor = 'pointer';
+
+      card.querySelector('[data-role="reg-form"]')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const msg = form.querySelector('[data-role="reg-msg"]');
+        const submitBtn = form.querySelector('[data-role="reg-submit-btn"]');
+        msg.classList.remove('show');
+        const data = Object.fromEntries(new FormData(form).entries());
+        // Lock the button immediately so a slow request reads as "working",
+        // not "frozen" — and so a double-click can't fire two registrations
+        // racing for the same last spot.
+        const prevLabel = submitBtn.textContent;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Göndərilir…';
+        const eventTitle = cachedEvents.find(e => String(e.id) === id)?.title || 'tədbir';
+        try {
+          const created = await api(`/events/${id}/registrations`, { method:'POST', body: JSON.stringify(data) });
+          // Remember this registration's cancellation token locally so this
+          // same panel/browser can cancel it later without needing the
+          // admin key (see "Ownership model for cancellation" above api()).
+          rememberOwnedToken(created.id, created.cancellationToken);
+          showToast(`${data.participantName} "${eventTitle}" tədbirinə uğurla qeydiyyatdan keçdi.`, 'ok');
+          form.reset();
+          form.classList.remove('open');
+          await loadEvents();
+        } catch(err) {
+          const failMessage = err.code === 'EVENT_FULL'
+            ? 'Bu tədbirin qeydiyyat tutumu artıq dolub.'
+            : err.code === 'DUPLICATE_REGISTRATION'
+              ? 'Bu email artıq bu tədbir üçün qeydiyyatdan keçib.'
+              : err.code === 'EMAIL_NOT_ALLOWED'
+                ? 'Bu email sistemdə tanınmır. Qeydiyyatdan keçə bilməniz üçün admin əvvəlcə bu email-i sistemə əlavə etməlidir.'
+                : err.message;
+          msg.textContent = failMessage;
+          msg.classList.add('show');
+          showToast(`Qeydiyyat alınmadı: ${failMessage}`, 'err');
+          if (err.code === 'EVENT_FULL') await loadEvents();
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = prevLabel;
+        }
+      });
+    });
+  }
+
+  async function loadRegistrations(eventId, listEl){
+    try {
+      const data = await api(`/events/${eventId}/registrations?pageSize=100`);
+      if (!data.items.length) { listEl.innerHTML = '<div style="color:var(--text-faint);font-size:12px;">Hələ qeydiyyat yoxdur</div>'; return; }
+      // Who is allowed to see a row's real email + cancel it: the admin
+      // (sees everything), or the logged-in user viewing their OWN row.
+      // Everyone else — a guest, or a logged-in user looking at someone
+      // ELSE's registration — gets a plain name-only line: no masked-email
+      // placeholder noise, and no cancel icon that would just 403 anyway.
+      // (Previously this only checked isGuest(), which left the masked
+      // text + a non-functional "✕" visible to any logged-in regular user
+      // browsing other participants — the reported usability bug.)
+      const admin = !!getAdminKey();
+      const myEmail = getMyEmail();
+      listEl.innerHTML = data.items.map(r => {
+        const ownRow = !admin && myEmail && emailsMatchClient(myEmail, r.participantEmail);
+        const canSee = admin || ownRow;
+        return `
+        <div class="reg-item" data-reg="${r.id}">
+          <div>${escapeHtml(r.participantName)}${canSee ? `<br><span>${escapeHtml(r.participantEmail)}</span>` : ''}</div>
+          ${canSee ? `<button data-cancel="${r.id}">✕</button>` : ''}
+        </div>`;
+      }).join('');
+      listEl.querySelectorAll('[data-cancel]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const registrationId = btn.dataset.cancel;
+          const confirmed = await showConfirmModal('Bu qeydiyyatı ləğv etmək istədiyinizə əminsiniz?');
+          if (!confirmed) return;
+          const headers = {};
+          // Three ways this can be authorized (see "Ownership model for
+          // cancellation"): api() already attaches the admin key (if set)
+          // to every DELETE on a registrations path; beyond that, prefer a
+          // token this panel remembers locally for registrations it
+          // created itself, and fall back to the logged-in email (works
+          // even for a registration this panel didn't create, e.g. after
+          // clearing localStorage or on another device).
+          const ownedToken = getOwnedToken(registrationId);
+          if (ownedToken) headers['X-Cancellation-Token'] = ownedToken;
+          else if (getMyEmail()) headers['X-Participant-Email'] = getMyEmail();
+          try {
+            await api(`/events/${eventId}/registrations/${registrationId}`, { method:'DELETE', headers });
+            showToast('Qeydiyyat ləğv edildi.', 'ok');
+            await loadEvents();
+            await loadRegistrations(eventId, listEl);
+          } catch(err){
+            const failMessage = err.code === 'FORBIDDEN'
+              ? 'Bu qeydiyyatı ləğv etmək icazəniz yoxdur. Yuxarıdakı "👤 Mənim e-poçtum" düyməsindən qeydiyyat zamanı istifadə etdiyiniz e-poçtu daxil edin, ya da (təşkilatçısınızsa) "🔑 Admin" açarını təyin edin.'
+              : err.message;
+            showErrorModal('Qeydiyyatı ləğv etmək alınmadı', failMessage, []);
+          }
+        });
+      });
+    } catch(err) {
+      listEl.innerHTML = `<div style="color:var(--danger);font-size:12px;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // Dedicated "Tədbir təfərrüatı" (Event Details) modal — replaces the old
+  // inline accordion. Clicking a card's "Qeydiyyatlar (N)" button opens
+  // this instead: full description + capacity + the participant list
+  // (reusing loadRegistrations, now fixed to mask/hide correctly for any
+  // non-owner/non-admin viewer).
+  const eventDetailsOverlay = $('#eventDetailsOverlay');
+  let eventDetailsCurrentId = null;
+  function openEventDetails(eventId){
+    const ev = cachedEvents.find(e => String(e.id) === String(eventId));
+    if (!ev) return;
+    eventDetailsCurrentId = eventId;
+    const pct = ev.capacity ? Math.min(100, Math.round((ev.registeredCount/ev.capacity)*100)) : 0;
+    const full = ev.remainingSpots <= 0;
+    $('#eventDetailsTitle').textContent = ev.title;
+    $('#eventDetailsMeta').textContent = `🗓 ${fmtDate(ev.startsAt)} · 📍 ${ev.location || '—'}`;
+    $('#eventDetailsDesc').textContent = ev.description || '';
+    $('#eventDetailsDesc').style.display = ev.description ? '' : 'none';
+    $('#eventDetailsCapRow').innerHTML = `<span>${ev.registeredCount}/${ev.capacity} dolu</span><b>${ev.remainingSpots} yer boş qalıb</b>`;
+    const fill = $('#eventDetailsCapFill');
+    fill.style.width = pct + '%';
+    fill.classList.toggle('full', full);
+    const list = $('#eventDetailsRegList');
+    list.innerHTML = '<div style="color:var(--text-faint);font-size:12px;">Yüklənir…</div>';
+    eventDetailsOverlay.classList.add('open');
+    loadRegistrations(eventId, list);
+  }
+  function closeEventDetails(){
+    eventDetailsOverlay.classList.remove('open');
+    eventDetailsCurrentId = null;
+  }
+  $('#closeEventDetails').addEventListener('click', closeEventDetails);
+  eventDetailsOverlay.addEventListener('click', (e) => { if (e.target === eventDetailsOverlay) closeEventDetails(); });
+
+  // "Mənim qeydiyyatlarım" (My Registrations) — a logged-in İstifadəçi's
+  // cross-event view of every event they've personally registered for,
+  // each with its own confirmed cancel button.
+  const myRegsOverlay = $('#myRegsOverlay');
+  async function openMyRegistrations(){
+    const email = getMyEmail();
+    if (!email) return;
+    myRegsOverlay.classList.add('open');
+    $('#myRegsSub').textContent = email;
+    const list = $('#myRegsList');
+    list.innerHTML = '<div style="color:var(--text-faint);font-size:12px;">Yüklənir…</div>';
+    try {
+      const data = await api('/users/registrations', { headers: { 'X-Participant-Email': email } });
+      if (!data.items.length) {
+        list.innerHTML = '<div style="color:var(--text-faint);font-size:12px;">Hələ heç bir tədbirə qeydiyyatdan keçməmisiniz.</div>';
+        return;
+      }
+      list.innerHTML = data.items.map(item => `
+        <div class="reg-item" data-reg="${item.registrationId}">
+          <div>
+            <b>${escapeHtml(item.eventTitle)}</b><br>
+            <span>🗓 ${fmtDate(item.startsAt)}${item.location ? ` · 📍 ${escapeHtml(item.location)}` : ''}</span>
+          </div>
+          <button data-cancel-myreg="${item.registrationId}" data-event-id="${item.eventId}">✕</button>
+        </div>`).join('');
+      list.querySelectorAll('[data-cancel-myreg]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const registrationId = btn.dataset.cancelMyreg;
+          const eventId = btn.dataset.eventId;
+          const confirmed = await showConfirmModal('Bu qeydiyyatı ləğv etmək istədiyinizə əminsiniz?');
+          if (!confirmed) return;
+          const headers = {};
+          const ownedToken = getOwnedToken(registrationId);
+          if (ownedToken) headers['X-Cancellation-Token'] = ownedToken;
+          else headers['X-Participant-Email'] = email;
+          try {
+            await api(`/events/${eventId}/registrations/${registrationId}`, { method:'DELETE', headers });
+            showToast('Qeydiyyat ləğv edildi.', 'ok');
+            await loadEvents();
+            await openMyRegistrations();
+            if (eventDetailsCurrentId && String(eventDetailsCurrentId) === String(eventId)) {
+              await loadRegistrations(eventId, $('#eventDetailsRegList'));
+            }
+          } catch(err){
+            showErrorModal('Qeydiyyatı ləğv etmək alınmadı', err.message, []);
+          }
+        });
+      });
+    } catch(err) {
+      list.innerHTML = `<div style="color:var(--danger);font-size:12px;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+  function closeMyRegs(){ myRegsOverlay.classList.remove('open'); }
+  $('#closeMyRegs').addEventListener('click', closeMyRegs);
+  myRegsOverlay.addEventListener('click', (e) => { if (e.target === myRegsOverlay) closeMyRegs(); });
+  $('#myRegsBtn').addEventListener('click', openMyRegistrations);
+
+  // Admin-only: manage the registrant allowlist (who's allowed to
+  // register for events at all — see POST/GET /api/v1/admin/users).
+  const manageUsersOverlay = $('#manageUsersOverlay');
+  async function loadAllowlist(){
+    const list = $('#manageUsersList');
+    list.innerHTML = '<div style="color:var(--text-faint);font-size:12px;">Yüklənir…</div>';
+    try {
+      const data = await api('/admin/users');
+      if (!data.items.length) { list.innerHTML = '<div style="color:var(--text-faint);font-size:12px;">Siyahı boşdur.</div>'; return; }
+      list.innerHTML = data.items.map(u => `
+        <div class="reg-item">
+          <div>${escapeHtml(u.email)}${u.name ? `<br><span>${escapeHtml(u.name)}</span>` : ''}</div>
+        </div>`).join('');
+    } catch(err) {
+      list.innerHTML = `<div style="color:var(--danger);font-size:12px;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+  function openManageUsers(){
+    manageUsersOverlay.classList.add('open');
+    $('#addUserMsg').classList.remove('show');
+    loadAllowlist();
+  }
+  function closeManageUsers(){ manageUsersOverlay.classList.remove('open'); }
+  $('#manageUsersBtn').addEventListener('click', openManageUsers);
+  $('#closeManageUsers').addEventListener('click', closeManageUsers);
+  manageUsersOverlay.addEventListener('click', (e) => { if (e.target === manageUsersOverlay) closeManageUsers(); });
+  $('#addUserForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const msg = $('#addUserMsg');
+    msg.classList.remove('show');
+    const data = Object.fromEntries(new FormData(form).entries());
+    if (!data.name) delete data.name;
+    try {
+      await api('/admin/users', { method: 'POST', body: JSON.stringify(data) });
+      showToast(`"${data.email}" icazə siyahısına əlavə edildi.`, 'ok');
+      form.reset();
+      await loadAllowlist();
+    } catch(err) {
+      const failMessage = err.code === 'DUPLICATE_USER'
+        ? 'Bu email (və ya domen) artıq siyahıdadır.'
+        : err.message;
+      msg.textContent = failMessage;
+      msg.classList.add('show');
+    }
+  });
+
+  async function loadEvents(){
+    const status = $('#apiStatus');
+    try {
+      const data = await api(`/events?${eventsQueryParams().toString()}`);
+      status.className = 'status ok';
+      cachedEvents = data.items;
+      lastPagination = data.pagination;
+      renderBoard(cachedEvents);
+      renderPagination();
+    } catch(err) {
+      status.className = 'status bad';
+      $('#board').innerHTML = `<div class="empty">API-ə qoşulmaq alınmadı.<br><span style="color:var(--text-faint)">${escapeHtml(err.message)}</span></div>`;
+      // Blocking error — nothing on the board can be trusted until this is
+      // resolved, so it gets the modal, not a toast. Guarded against
+      // re-popping on top of itself if loadEvents() is retried while it's
+      // already showing (e.g. the refresh button hit a few times in a row).
+      if (!errorOverlay.classList.contains('open')) {
+        showErrorModal(
+          'API-ə qoşulmaq alınmadı',
+          'Tədbir siyahısı yüklənə bilmədi. API ünvanını (yuxarıdakı sahə) və server işlək olduğunu yoxla.',
+          [err.message]
+        );
+      }
+    }
+  }
+
+  $('#refreshBtn').addEventListener('click', loadEvents);
+
+  // create modal
+  const overlay = $('#overlay');
+  $('#openCreate').addEventListener('click', () => {
+    overlay.classList.add('open');
+    const dt = new Date(Date.now() + 24*3600*1000);
+    dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
+    $('[name="startsAt"]').value = dt.toISOString().slice(0,16);
+  });
+  $('#closeModal').addEventListener('click', () => overlay.classList.remove('open'));
+  $('#cancelCreate').addEventListener('click', () => overlay.classList.remove('open'));
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('open'); });
+
+  $('#createForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    // Capture the form synchronously — e.currentTarget is cleared by the
+    // browser once the event finishes dispatching, which happens as soon
+    // as this handler hits its first `await`.
+    const form = e.currentTarget;
+    const msg = $('#createMsg');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    msg.classList.remove('show');
+    const fd = Object.fromEntries(new FormData(form).entries());
+
+    // Parsed outside the try/catch below on purpose, but guarded on its own:
+    // new Date(garbage).toISOString() throws (not rejects), and a malformed
+    // startsAt thrown here — before the button is even disabled — would
+    // otherwise leave the form stuck with no feedback at all, the exact
+    // "frozen button" failure this whole pass is fixing elsewhere.
+    const startsAtDate = new Date(fd.startsAt);
+    if (isNaN(startsAtDate.getTime())) {
+      showErrorModal('Tədbir yaradıla bilmədi', 'Başlama vaxtı düzgün formatda deyil.', []);
+      return;
+    }
+
+    const payload = {
+      title: fd.title,
+      description: fd.description || undefined,
+      location: fd.location || undefined,
+      capacity: Number(fd.capacity),
+      startsAt: startsAtDate.toISOString(),
+    };
+    const prevLabel = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Yaradılır…';
+    try {
+      await api('/events', { method:'POST', body: JSON.stringify(payload) });
+      overlay.classList.remove('open');
+      form.reset();
+      showToast(`"${payload.title}" tədbiri uğurla yaradıldı.`, 'ok');
+      // Jump back to page 1 / clear any active search so the just-created
+      // event — newest by creation time, which is the default sort — is
+      // immediately visible instead of possibly landing off-screen on
+      // whatever page/search the board happened to be on.
+      currentPage = 1;
+      currentSearch = '';
+      const searchInput = $('#searchInput');
+      if (searchInput) searchInput.value = '';
+      await loadEvents();
+    } catch(err) {
+      // A create-event failure is usually multiple field-level validation
+      // issues at once — a modal with one line per field reads far better
+      // than a single run-on sentence crammed under the form.
+      const details = Array.isArray(err.details)
+        ? err.details.map(d => `${d.path}: ${d.message}`)
+        : [];
+      showErrorModal('Tədbir yaradıla bilmədi', err.message, details);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = prevLabel;
+    }
+  });
+
+  // Background poll: periodically re-checks capacity/registration counts so
+  // that (a) an event that fills up elsewhere shows as full here without a
+  // manual refresh, and (b) a change made in another browser tab/window
+  // (another registration, a cancellation, a new event) becomes visible here
+  // too. Patches cards in place (see patchBoard) so it never clobbers an
+  // open registration form or an expanded registration-list accordion.
+  let pollInFlight = false;
+  async function pollEvents(){
+    if (pollInFlight || document.hidden) return;
+    pollInFlight = true;
+    try {
+      const data = await api(`/events?${eventsQueryParams().toString()}`);
+      cachedEvents = data.items;
+      lastPagination = data.pagination;
+      patchBoard(cachedEvents);
+      renderPagination();
+      $('#apiStatus').className = 'status ok';
+    } catch(err) {
+      // Silent on poll failures — keep showing the last good board instead
+      // of replacing it with an error, and just flag the status dot.
+      $('#apiStatus').className = 'status bad';
+    } finally {
+      pollInFlight = false;
+    }
+  }
+  const POLL_INTERVAL_MS = 5000;
+  setInterval(pollEvents, POLL_INTERVAL_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollEvents(); });
+
+  // atmosphere float
+  gsap.to('#blob1', { x: 60, y: 40, duration: 14, repeat:-1, yoyo:true, ease:'sine.inOut' });
+  gsap.to('#blob2', { x: -50, y: 60, duration: 17, repeat:-1, yoyo:true, ease:'sine.inOut' });
+  gsap.to('#blob3', { x: 40, y: -50, duration: 20, repeat:-1, yoyo:true, ease:'sine.inOut' });
+
+  gsap.from('#topbar', { opacity:0, y:-14, duration:.6, ease:'power2.out' });
+  gsap.from('#hero h1, #hero .lede, #hero .hero-actions', { opacity:0, y:18, duration:.7, stagger:.08, ease:'power2.out' });
+
+  loadEvents();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,560 @@
+openapi: 3.0.3
+info:
+  title: GEMBA Event Registration API
+  description: >
+    REST API for creating events, registering participants, and retrieving
+    event information, with capacity limits and duplicate-registration
+    prevention enforced atomically at the database level.
+  version: 1.0.0
+servers:
+  - url: /api/v1
+tags:
+  - name: Events
+  - name: Registrations
+  - name: Health
+  - name: Admin
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      responses:
+        '200':
+          description: Service is up
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe (checks DB connectivity)
+      responses:
+        '200':
+          description: Service and database are ready
+        '503':
+          description: Database is unreachable
+
+  /admin/session:
+    get:
+      tags: [Admin]
+      summary: Verify an admin key
+      description: >
+        NOT one of the assignment's three required endpoints — supporting
+        infrastructure for the bundled test panel's login screen, so it can
+        reject a wrong X-Admin-Key immediately with a clear message rather
+        than accepting it and only failing later on the first cancel
+        attempt. Performs the exact same check (`isValidAdminKey`) used
+        inline by every other admin-gated request; creates no session,
+        cookie, or token of its own — stateless.
+      parameters:
+        - in: header
+          name: X-Admin-Key
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Key is valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role: { type: string, example: admin }
+        '403':
+          description: Missing or incorrect X-Admin-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /users/session:
+    get:
+      tags: [Admin]
+      summary: Verify a participant email has an existing registration
+      description: >
+        NOT one of the assignment's three required endpoints — supporting
+        infrastructure for the bundled test panel's login screen, so it can
+        reject an email that never registered for anything immediately with
+        a clear message, rather than silently accepting any string as an
+        "identity". Creates no session, cookie, or token of its own —
+        stateless; ownership of any single registration is still enforced
+        per-request exactly as before (see "Ownership model for
+        cancellation" in the README).
+      parameters:
+        - in: header
+          name: X-Participant-Email
+          required: true
+          schema: { type: string, format: email }
+      responses:
+        '200':
+          description: Email matches at least one existing registration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role: { type: string, example: user }
+                  email: { type: string, format: email }
+        '403':
+          description: Missing email, or no registration found with it
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /users/registrations:
+    get:
+      tags: [Admin]
+      summary: List every registration for a participant email, across all events
+      description: >
+        NOT one of the assignment's three required endpoints — supporting
+        infrastructure for the bundled test panel's "Mənim qeydiyyatlarım"
+        (My Registrations) view, so a logged-in user can see and cancel
+        everything they've registered for without remembering which event
+        it was. No separate authorization beyond "knows the email" — the
+        same lightweight ownership model used elsewhere (see "Ownership
+        model for cancellation" in the README).
+      parameters:
+        - in: header
+          name: X-Participant-Email
+          required: true
+          schema: { type: string, format: email }
+      responses:
+        '200':
+          description: Every registration for this email, newest-registered first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        registrationId: { type: string, format: uuid }
+                        eventId: { type: string, format: uuid }
+                        eventTitle: { type: string }
+                        startsAt: { type: string, format: date-time }
+                        location: { type: string, nullable: true }
+        '403':
+          description: Missing X-Participant-Email header
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /admin/users:
+    post:
+      tags: [Admin]
+      summary: Add an email (or "*@domain.tld" wildcard) to the registrant allowlist
+      description: >
+        NOT one of the assignment's three required endpoints. Registering
+        for ANY event requires `participantEmail` to be on this allowlist
+        first — enforced in RegistrationService.register for every caller,
+        admin included (see "Registrant allowlist" in the README). Requires
+        X-Admin-Key.
+      parameters:
+        - in: header
+          name: X-Admin-Key
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  description: A literal email, or "*@domain.tld" to allow an entire domain
+                  example: "*@acme.test"
+                name:
+                  type: string
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400':
+          description: Invalid email/wildcard format
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: Missing/invalid X-Admin-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: That email/domain is already on the allowlist
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    get:
+      tags: [Admin]
+      summary: List the registrant allowlist
+      description: NOT one of the assignment's three required endpoints. Requires X-Admin-Key.
+      parameters:
+        - in: header
+          name: X-Admin-Key
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Every allowlist entry
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/User' }
+        '403':
+          description: Missing/invalid X-Admin-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /events:
+    post:
+      tags: [Events]
+      summary: Create an event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventInput'
+      responses:
+        '201':
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags: [Events]
+      summary: List events
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 12 }
+        - in: query
+          name: upcomingOnly
+          schema: { type: boolean, default: false }
+        - in: query
+          name: search
+          description: Case-insensitive substring match against title, location, and description.
+          schema: { type: string, maxLength: 200 }
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [createdAt_desc, startsAt_asc, startsAt_desc]
+            default: createdAt_desc
+      responses:
+        '200':
+          description: Paginated list of events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Event' }
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+  /events/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Events]
+      summary: Get an event by id
+      responses:
+        '200':
+          description: The event
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Events]
+      summary: Update an event
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateEventInput' }
+      responses:
+        '200':
+          description: Updated event
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Events]
+      summary: Delete an event (and its registrations)
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /events/{id}/registrations:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Registrations]
+      summary: List registrations for an event
+      description: >
+        Every registrant's name is visible to anyone. Their email is
+        redacted to a fixed placeholder unless the request is from an
+        organizer (`X-Admin-Key`) or is the registrant's own email
+        (`X-My-Email`, matched case-insensitively) — this prevents one
+        attendee from harvesting another attendee's email just by opening
+        this list. See README "Ownership model for cancellation".
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: header
+          name: X-Admin-Key
+          required: false
+          schema: { type: string }
+          description: Matching ADMIN_API_KEY reveals every row's real email.
+        - in: header
+          name: X-My-Email
+          required: false
+          schema: { type: string, format: email }
+          description: Reveals the real email only for the row(s) matching this email.
+      responses:
+        '200':
+          description: Paginated list of registrations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Registration' }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Registrations]
+      summary: Register a participant for an event
+      description: >
+        Fails with 409 EVENT_FULL if the event has reached capacity, and with
+        409 DUPLICATE_REGISTRATION if the email is already registered for
+        this event. Both checks are enforced atomically, so this endpoint is
+        safe to call concurrently.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateRegistrationInput' }
+      responses:
+        '201':
+          description: >
+            Registration created. The response's `cancellationToken` is
+            returned ONLY here, once — save it to cancel this registration
+            later (see DELETE below). It is never included in GET
+            responses.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationCreated' }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Event is full, already started, or email already registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /events/{id}/registrations/{registrationId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - in: path
+        name: registrationId
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [Registrations]
+      summary: Cancel a registration (frees one capacity slot)
+      description: >
+        Requires ONE of three credentials, checked by
+        `RegistrationService.cancel` (see README "Ownership model for
+        cancellation"): the `X-Cancellation-Token` returned once in the
+        create-registration response (self-service, device-bound), the
+        `X-Participant-Email` this registration was made with, matched
+        case-insensitively (self-service, "login by email" — works from
+        any device), or `X-Admin-Key` matching the server's
+        `ADMIN_API_KEY` env var (organizer override — cancel anyone's
+        registration). None present/matching returns 403.
+      parameters:
+        - in: header
+          name: X-Cancellation-Token
+          required: false
+          schema: { type: string, format: uuid }
+          description: The token returned when this registration was created.
+        - in: header
+          name: X-Participant-Email
+          required: false
+          schema: { type: string, format: email }
+          description: The email this registration was made with (case-insensitive).
+        - in: header
+          name: X-Admin-Key
+          required: false
+          schema: { type: string }
+          description: Must match the server's ADMIN_API_KEY to cancel any registration.
+      responses:
+        '204':
+          description: Cancelled
+        '403':
+          description: None of X-Cancellation-Token, X-Participant-Email, X-Admin-Key matched
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    EventId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    ValidationError:
+      description: Request failed validation
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string }
+            details: {}
+
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+
+    CreateEventInput:
+      type: object
+      description: >
+        "name" is accepted as an alias for "title", and "date" as an alias
+        for "startsAt" (either a full ISO 8601 datetime or a bare
+        YYYY-MM-DD date, normalized to midnight UTC). One of each pair is
+        required; if both are sent, title/startsAt wins.
+      properties:
+        title: { type: string, maxLength: 200 }
+        name: { type: string, maxLength: 200, description: 'Alias for "title".' }
+        description: { type: string }
+        location: { type: string, maxLength: 200 }
+        startsAt: { type: string, format: date-time }
+        date: { type: string, description: 'Alias for "startsAt"; ISO 8601 datetime or YYYY-MM-DD.' }
+        capacity: { type: integer, minimum: 1 }
+      anyOf:
+        - required: [title, startsAt, capacity]
+        - required: [name, date, capacity]
+
+    UpdateEventInput:
+      type: object
+      properties:
+        title: { type: string, maxLength: 200 }
+        name: { type: string, maxLength: 200, description: 'Alias for "title".' }
+        description: { type: string }
+        location: { type: string, maxLength: 200 }
+        startsAt: { type: string, format: date-time }
+        date: { type: string, description: 'Alias for "startsAt".' }
+        capacity: { type: integer, minimum: 1 }
+
+    Event:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        name: { type: string, description: 'Same value as "title".' }
+        description: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        startsAt: { type: string, format: date-time }
+        date: { type: string, format: date-time, description: 'Same value as "startsAt".' }
+        capacity: { type: integer }
+        registeredCount: { type: integer }
+        remainingSpots: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    CreateRegistrationInput:
+      type: object
+      description: >
+        "name" is accepted as an alias for "participantName", and "email"
+        for "participantEmail". One of each pair is required; if both are
+        sent, participantName/participantEmail wins.
+      properties:
+        participantName: { type: string, maxLength: 200 }
+        name: { type: string, maxLength: 200, description: 'Alias for "participantName".' }
+        participantEmail: { type: string, format: email }
+        email: { type: string, format: email, description: 'Alias for "participantEmail".' }
+      anyOf:
+        - required: [participantName, participantEmail]
+        - required: [name, email]
+
+    Registration:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        participantName: { type: string }
+        name: { type: string, description: 'Same value as "participantName".' }
+        participantEmail: { type: string, format: email }
+        email: { type: string, format: email, description: 'Same value as "participantEmail".' }
+        createdAt: { type: string, format: date-time }
+
+    RegistrationCreated:
+      allOf:
+        - $ref: '#/components/schemas/Registration'
+        - type: object
+          properties:
+            cancellationToken:
+              type: string
+              format: uuid
+              description: >
+                One-time secret, returned only in this create response.
+                Required (as the X-Cancellation-Token header) to cancel
+                this registration later. Never returned again afterwards.

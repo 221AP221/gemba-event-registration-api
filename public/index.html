@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GEMBA — Event Registration API</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --accent:#38f045;
+    --ink:#171717;
+    --ink-mute:#6b6b6b;
+    --ink-faint:#707070;
+    --hairline:#ededed;
+    --canvas-soft:#fafafa;
+    --night:#111113;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#ffffff;color:var(--ink);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--ink);text-decoration:none}
+  code{font-family:'JetBrains Mono',monospace}
+  .wrap{max-width:1180px;margin:0 auto;padding-left:48px;padding-right:48px}
+  .navlink{color:#515151;font-size:14px;font-weight:500}
+  .navlink:hover{color:var(--ink)}
+  .btn-primary{background:var(--accent);color:#0a0a0a;font-size:15px;font-weight:600;padding:13px 26px;border-radius:8px;display:inline-block;transition:filter .15s}
+  .btn-primary:hover{filter:brightness(1.06)}
+  .btn-outline{background:#ffffff;color:var(--ink);font-size:15px;font-weight:600;padding:13px 26px;border-radius:8px;border:1px solid #d0d0d0;display:inline-block;transition:border-color .15s}
+  .btn-outline:hover{border-color:var(--ink)}
+  .feat-card{border:1px solid var(--hairline);border-radius:14px;padding:30px;transition:box-shadow .15s,border-color .15s}
+  .feat-card:hover{border-color:#c7c7c7;box-shadow:0 8px 24px rgba(0,0,0,0.06)}
+  .pill{background:var(--canvas-soft);border:1px solid var(--hairline);padding:8px 16px;border-radius:999px;font-size:13.5px;font-weight:500}
+  .footlink{font-size:13.5px;color:var(--ink-faint)}
+  .footlink:hover{color:var(--ink)}
+  @media (max-width:860px){
+    .hide-m{display:none}
+    .grid3{grid-template-columns:1fr !important}
+    .grid2{grid-template-columns:1fr !important}
+    .h1{font-size:40px !important;letter-spacing:-1px !important}
+    .wrap{padding-left:20px;padding-right:20px}
+  }
+</style>
+</head>
+<body>
+
+  <!-- NAV -->
+  <div class="wrap" style="display:flex;align-items:center;justify-content:space-between;padding:20px 48px;border-bottom:1px solid var(--hairline)">
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block"></span>
+      <span style="font-size:17px;font-weight:600;letter-spacing:-0.3px">GEMBA</span>
+    </div>
+    <div class="hide-m" style="display:flex;align-items:center;gap:32px">
+      <a href="#features" class="navlink">Xüsusiyyətlər</a>
+      <a href="#how" class="navlink">Necə işləyir</a>
+      <a href="#stack" class="navlink">Texnologiya</a>
+      <a href="/docs" class="navlink">API sənədləri</a>
+    </div>
+    <a href="/app" class="btn-primary" style="padding:9px 18px;font-size:14px">Panelə keç →</a>
+  </div>
+
+  <!-- HERO -->
+  <div class="wrap" style="display:flex;flex-direction:column;align-items:center;text-align:center;padding:96px 48px 64px">
+    <div style="display:inline-flex;align-items:center;gap:8px;background:var(--canvas-soft);border:1px solid var(--hairline);padding:6px 14px;border-radius:999px;margin-bottom:28px">
+      <span style="width:6px;height:6px;border-radius:50%;background:var(--accent)"></span>
+      <span style="font-size:13px;color:#515151;font-weight:500">REST API · PostgreSQL · race-condition-free</span>
+    </div>
+    <h1 class="h1" style="font-size:60px;font-weight:600;letter-spacing:-2px;line-height:1.1;margin:0 0 24px;max-width:780px">Yer sayı sabit qalır. Sürət həlledicidir.</h1>
+    <p style="font-size:18px;line-height:1.55;color:#515151;max-width:600px;margin:0 0 40px">GEMBA — tədbir yaratmaq, iştirakçı qeydiyyatı və tutum idarəsi üçün hazırlanmış REST API. Yüzlərlə sorğu eyni anda eyni yerə düşsə belə, heç vaxt tutumu aşmır.</p>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-bottom:64px">
+      <a href="/app" class="btn-primary">Panelə keç və sına</a>
+      <a href="/docs" class="btn-outline">API sənədlərinə bax</a>
+    </div>
+
+    <div style="width:100%;max-width:960px;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.12);border:1px solid var(--hairline)">
+      <img src="/assets/hero.png" alt="GEMBA test paneli — tədbir kartları və tutum zolaqları" style="width:100%;display:block">
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="wrap" style="display:flex;justify-content:center;gap:0;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);padding:28px 48px;flex-wrap:wrap">
+    <div style="padding:0 40px;text-align:center">
+      <div style="font-size:26px;font-weight:600;letter-spacing:-0.5px">29 / 29</div>
+      <div style="font-size:13px;color:var(--ink-faint);margin-top:4px">avtomatlaşdırılmış test</div>
+    </div>
+    <div style="padding:0 40px;text-align:center;border-left:1px solid var(--hairline)">
+      <div style="font-size:26px;font-weight:600;letter-spacing:-0.5px">0</div>
+      <div style="font-size:13px;color:var(--ink-faint);margin-top:4px">race condition</div>
+    </div>
+    <div style="padding:0 40px;text-align:center;border-left:1px solid var(--hairline)">
+      <div style="font-size:26px;font-weight:600;letter-spacing:-0.5px">OpenAPI 3.0</div>
+      <div style="font-size:13px;color:var(--ink-faint);margin-top:4px">tam sənədləşdirmə</div>
+    </div>
+    <div style="padding:0 40px;text-align:center;border-left:1px solid var(--hairline)">
+      <div style="font-size:26px;font-weight:600;letter-spacing:-0.5px">Docker + CI</div>
+      <div style="font-size:13px;color:var(--ink-faint);margin-top:4px">istehsala hazır</div>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <div id="features" class="wrap" style="padding:96px 48px">
+    <div style="text-align:center;margin-bottom:56px">
+      <h2 style="font-size:34px;font-weight:600;letter-spacing:-1px;margin:0 0 14px">Konkurensiya anını düzgün idarə edir</h2>
+      <p style="font-size:16px;color:#515151;max-width:560px;margin:0 auto">Çətin olan CRUD deyil — tutum sıfıra çatan anda eyni saniyədə gələn yüz sorğunu idarə etməkdir.</p>
+    </div>
+
+    <div class="grid3" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px">
+      <div class="feat-card">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="1.8"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <div style="font-size:17px;font-weight:600;margin:16px 0 8px">Atomik tutum nəzarəti</div>
+        <div style="font-size:14.5px;color:#6b6b6b;line-height:1.55">Tək bir şərti <code style="font-size:13px;background:var(--canvas-soft);padding:1px 5px;border-radius:4px">UPDATE … WHERE count &lt; capacity</code> sətir kilidi altında son yeri tutur — oxu-sonra-yaz yoxdur, artıq satış yoxdur.</div>
+      </div>
+      <div class="feat-card">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+        <div style="font-size:17px;font-weight:600;margin:16px 0 8px">Təkrar qeydiyyatdan qorunma</div>
+        <div style="font-size:14.5px;color:#6b6b6b;line-height:1.55">Hadisə + email üzrə unikal composite indeks, tutum tutma ilə eyni tranzaksiyada — ikiqat göndəriş heç vaxt iki yer yarada bilməz.</div>
+      </div>
+      <div class="feat-card">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="1.8"><path d="M9 12h6M9 16h6M9 8h6"/><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+        <div style="font-size:17px;font-weight:600;margin:16px 0 8px">Sərt sxem validasiyası</div>
+        <div style="font-size:14.5px;color:#6b6b6b;line-height:1.55">Hər body, query və param servisə çatmadan Zod vasitəsilə yoxlanılır — yanlış giriş verilənlər bazası qatına heç vaxt toxunmur.</div>
+      </div>
+      <div class="feat-card">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="1.8"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9 2.5 18a1.5 1.5 0 0 0 1.3 2.2h16.4a1.5 1.5 0 0 0 1.3-2.2L13.7 3.9a1.5 1.5 0 0 0-2.6 0Z"/></svg>
+        <div style="font-size:17px;font-weight:600;margin:16px 0 8px">Vahid xəta formatı</div>
+        <div style="font-size:14.5px;color:#6b6b6b;line-height:1.55">Tipləşdirilmiş <code style="font-size:13px;background:var(--canvas-soft);padding:1px 5px;border-radius:4px">AppError</code> iyerarxiyası hər uğursuzluğu (dolu, təkrar, tapılmadı) düzgün HTTP statusuna və vahid JSON formatına uyğunlaşdırır.</div>
+      </div>
+      <div class="feat-card">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15Z"/><path d="M8 7h8M8 11h6"/></svg>
+        <div style="font-size:17px;font-weight:600;margin:16px 0 8px">İnteraktiv API sənədləri</div>
+        <div style="font-size:14.5px;color:#6b6b6b;line-height:1.55">Əl ilə yazılmış OpenAPI 3.0 spesifikasiyası Swagger UI vasitəsilə təqdim olunur — hər endpoint birbaşa brauzerdə sınanır.</div>
+      </div>
+      <div class="feat-card">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <div style="font-size:17px;font-weight:600;margin:16px 0 8px">İstehsala hazır infrastruktur</div>
+        <div style="font-size:14.5px;color:#6b6b6b;line-height:1.55">Docker multi-stage build, Postgres servisi ilə GitHub Actions CI, Helmet, strukturlu loglama və rate limiting qutudan çıxan kimi hazırdır.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CODE -->
+  <div id="how" class="wrap" style="background:var(--night);padding:96px 48px;max-width:none">
+    <div style="max-width:1180px;margin:0 auto">
+      <div style="text-align:center;margin-bottom:48px">
+        <h2 style="font-size:30px;font-weight:600;letter-spacing:-0.8px;color:#ffffff;margin:0 0 14px">Yer tutma — bir tranzaksiyada bir ifadə</h2>
+        <p style="font-size:15px;color:#9a9a9a;max-width:560px;margin:0 auto">Tətbiq səviyyəsində kilid yoxdur — Postgres-in öz sətir kilidi hadisə üzrə konkurensiyalı qeydiyyatları ardıcıllaşdırır.</p>
+      </div>
+      <div class="grid2" style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:20px">
+        <div style="background:#19191c;border-radius:12px;padding:24px;overflow:auto">
+          <div style="font-size:12px;color:#8a8a8a;margin-bottom:12px">registration.service.ts</div>
+          <pre style="margin:0;font-size:12.5px;line-height:1.7;color:#d4d4d4;white-space:pre-wrap"><span style="color:#7dd3fc">const</span> [claimed] = <span style="color:#7dd3fc">await</span> trx(<span style="color:#86efac">'events'</span>)
+  .where({ id: eventId })
+  .andWhere(<span style="color:#86efac">'registered_count'</span>, <span style="color:#86efac">'&lt;'</span>, trx.raw(<span style="color:#86efac">'capacity'</span>))
+  .update({ registered_count: trx.raw(<span style="color:#86efac">'registered_count + 1'</span>) })
+  .returning(<span style="color:#86efac">'*'</span>);
+
+<span style="color:#7dd3fc">if</span> (!claimed) {
+  <span style="color:#8a8a8a">// sətir var idi, tutum dolu idi</span>
+  <span style="color:#7dd3fc">throw new</span> EventFullError();
+}</pre>
+        </div>
+        <div style="background:#19191c;border-radius:12px;padding:24px;overflow:auto">
+          <div style="font-size:12px;color:#8a8a8a;margin-bottom:12px">POST /api/v1/events/:id/registrations</div>
+          <pre style="margin:0;font-size:12.5px;line-height:1.7;color:#d4d4d4;white-space:pre-wrap"><span style="color:#fcd34d">HTTP/1.1 409 Conflict</span>
+
+{
+  <span style="color:#86efac">"error"</span>: {
+    <span style="color:#86efac">"code"</span>: <span style="color:#86efac">"EVENT_FULL"</span>,
+    <span style="color:#86efac">"message"</span>: <span style="color:#86efac">"Bu hadisənin qeydiyyat"</span>
+             <span style="color:#86efac">"tutumu dolub"</span>
+  }
+}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STACK -->
+  <div id="stack" class="wrap" style="padding:80px 48px;text-align:center">
+    <div style="font-size:13px;color:var(--ink-faint);font-weight:500;letter-spacing:0.5px;margin-bottom:24px">TEXNOLOGİYA STEKİ</div>
+    <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:10px;max-width:760px;margin:0 auto">
+      <span class="pill">Node.js 22</span>
+      <span class="pill">TypeScript</span>
+      <span class="pill">Express 5</span>
+      <span class="pill">PostgreSQL 16</span>
+      <span class="pill">Knex.js</span>
+      <span class="pill">Zod</span>
+      <span class="pill">Jest + Supertest</span>
+      <span class="pill">Docker</span>
+      <span class="pill">GitHub Actions</span>
+    </div>
+  </div>
+
+  <!-- CTA -->
+  <div class="wrap" style="background:var(--canvas-soft);border-top:1px solid var(--hairline);padding:88px 48px;text-align:center;max-width:none">
+    <h2 style="font-size:30px;font-weight:600;letter-spacing:-0.8px;margin:0 0 16px">Özün sına</h2>
+    <p style="font-size:16px;color:#515151;margin:0 0 32px">Panelə keç, bir hadisə yarat, tutumu dolana qədər qeydiyyat göndər — sistemin 409 ilə necə cavab verdiyini canlı gör.</p>
+    <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap">
+      <a href="/app" class="btn-primary">Panelə keç</a>
+      <a href="/docs" class="btn-outline">Swagger UI</a>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="wrap" style="display:flex;align-items:center;justify-content:space-between;padding:32px 48px;flex-wrap:wrap;gap:16px">
+    <div style="font-size:13.5px;color:var(--ink-faint)">© 2026 GEMBA · MIT License</div>
+    <div style="display:flex;gap:24px">
+      <a href="/app" class="footlink">Panel</a>
+      <a href="/docs" class="footlink">API sənədləri</a>
+      <a href="#features" class="footlink">Xüsusiyyətlər</a>
+    </div>
+  </div>
+
+</body>
+</html>
